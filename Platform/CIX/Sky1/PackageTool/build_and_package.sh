@@ -84,6 +84,34 @@ if [ "$OS_SUPPORT_TYPE" == "android" ]; then
 fi
 }
 
+exec_build_tee(){
+    echo -e "BUILD TEE Started."
+    local path_tee="${WORKSPACE}/tee"
+    cd "${path_tee}"
+    make clean
+    cd -
+    rm -rf "${path_tee}/out"
+    rm -f "${PATH_OUT}/tee.bin"
+    CFG_TEE_CORE_LOG_LEVEL=2
+    DEBUG=1
+
+    local platform_bak=$PLATFORM
+    export PLATFORM=cix
+    export PLATFORM_FLAVOR=sky1
+    if [ -e "${PATH_PACKAGE_TOOL}/Firmwares/BL32_AP_EFI_STMM.fd" ]; then
+	    export CFG_STMM_PATH=${PATH_PACKAGE_TOOL}/Firmwares/BL32_AP_EFI_STMM.fd
+    fi
+
+    cd "${path_tee}"
+    make -j${PARALLELISM} \
+        ARCH=arm CROSS_COMPILE64="${GCC5_AARCH64_PREFIX}" CFG_ARM64_core=y CFG_USER_TA_TARGETS=ta_arm64 all
+    cd -
+    cp -f "${path_tee}/out/arm-plat-cix/core/tee-raw.bin" "${PATH_OUT}/tee.bin"
+    export PLATFORM=$platform_bak
+    echo -e "tee bin build at ${PATH_OUT}/tee.bin"
+}
+
+
 build_memcfg(){
     echo -e "BUILD MEMCFG $1 Started."
     local memcfg_dir="${PATH_PROJECT}/mem_config"
@@ -353,5 +381,6 @@ echo "Build UEFI Project $UEFI_PROJECT with PATH ${UEFI_PROJECT_PATH}"
 set -e
 
 exec_build_uefi
+exec_build_tee
 exec_cix_mkimage pr
 exec_cix_mkimage pr2
